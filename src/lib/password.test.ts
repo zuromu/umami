@@ -2,29 +2,46 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { checkPassword, hasDefaultPassword, hashPassword } from './password';
 
 describe('hashPassword', () => {
-  test('returns a bcrypt hash distinct from the plaintext', () => {
-    const hash = hashPassword('correct horse');
+  test('returns a bcrypt hash distinct from the plaintext', async () => {
+    const hash = await hashPassword('correct horse');
 
     expect(hash).not.toBe('correct horse');
     expect(hash).toMatch(/^\$2[aby]\$/);
   });
 
-  test('produces different hashes for the same password (random salt)', () => {
-    expect(hashPassword('same')).not.toBe(hashPassword('same'));
+  test('produces different hashes for the same password (random salt)', async () => {
+    expect(await hashPassword('same', 4)).not.toBe(await hashPassword('same', 4));
   });
+
+  test('does not block the event loop while hashing', async () => {
+    const order: string[] = [];
+
+    const timer = new Promise<void>(resolve =>
+      setTimeout(() => {
+        order.push('timer');
+        resolve();
+      }, 0),
+    );
+
+    const hashing = hashPassword('correct horse').then(() => order.push('hash'));
+
+    await Promise.all([timer, hashing]);
+
+    expect(order).toEqual(['timer', 'hash']);
+  }, 30000);
 });
 
 describe('checkPassword', () => {
-  test('accepts the correct password', () => {
-    const hash = hashPassword('correct horse');
+  test('accepts the correct password', async () => {
+    const hash = await hashPassword('correct horse', 4);
 
-    expect(checkPassword('correct horse', hash)).toBe(true);
+    await expect(checkPassword('correct horse', hash)).resolves.toBe(true);
   });
 
-  test('rejects the wrong password', () => {
-    const hash = hashPassword('correct horse');
+  test('rejects the wrong password', async () => {
+    const hash = await hashPassword('correct horse', 4);
 
-    expect(checkPassword('wrong horse', hash)).toBe(false);
+    await expect(checkPassword('wrong horse', hash)).resolves.toBe(false);
   });
 });
 
