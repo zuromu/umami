@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { DATA_TYPE, OPERATORS } from './constants';
 import {
+  filtersArrayToObject,
   filtersObjectToArray,
+  parseFilterValue,
   parsePropertyFilters,
   parseSessionPropertyFilters,
   parseUniversalEventPropertyFilters,
@@ -168,5 +170,44 @@ describe('property filter params', () => {
     const params = serializePropertyFilters([filter('plan'), filter('plan'), filter('plan')]);
 
     expect(Object.keys(params)).toEqual(['pf_plan', 'pf_plan1', 'pf_plan2']);
+  });
+});
+
+describe('filter values that contain a comma', () => {
+  test('round-trips one value that contains a comma', () => {
+    const filters = [
+      { name: 'title', operator: OPERATORS.equals, value: ['Shoes, Bags & More'] },
+      { name: 'query', operator: OPERATORS.notEquals, value: ['winter,sale', 'summer'] },
+    ];
+
+    const params = filtersArrayToObject(filters as any);
+
+    expect(params).toEqual({
+      title: 'eq.Shoes\\, Bags & More',
+      query: 'neq.winter\\,sale,summer',
+    });
+    expect(filtersObjectToArray(params).map(({ name, value }) => ({ name, value }))).toEqual([
+      { name: 'title', value: ['Shoes, Bags & More'] },
+      { name: 'query', value: ['winter,sale', 'summer'] },
+    ]);
+  });
+
+  test('still splits a comma list that has no escape', () => {
+    expect(parseFilterValue('eq.a,b')).toEqual({ operator: OPERATORS.equals, value: ['a', 'b'] });
+  });
+
+  test('splits only the commas that are not escaped', () => {
+    expect(parseFilterValue('eq.a\\,b,c')).toEqual({
+      operator: OPERATORS.equals,
+      value: ['a,b', 'c'],
+    });
+    expect(parseFilterValue('eq.a\\\\,b')).toEqual({
+      operator: OPERATORS.equals,
+      value: ['a\\', 'b'],
+    });
+  });
+
+  test('leaves a backslash that escapes nothing alone', () => {
+    expect(parseFilterValue('eq.a\\b')).toEqual({ operator: OPERATORS.equals, value: ['a\\b'] });
   });
 });

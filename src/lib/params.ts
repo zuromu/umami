@@ -26,6 +26,40 @@ function resolveOperator(value?: string): Operator | undefined {
   return VALID_OPERATORS.find(operator => operator === value);
 }
 
+/**
+ * Splits a filter value on the commas that separate values. A comma inside a
+ * value is escaped as `\,`, and a backslash as `\\` (see joinFilterValues).
+ */
+export function splitFilterValues(value: string): string[] {
+  const values: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < value.length; i += 1) {
+    const char = value[i];
+
+    if (char === '\\' && (value[i + 1] === ',' || value[i + 1] === '\\')) {
+      current += value[i + 1];
+      i += 1;
+    } else if (char === ',') {
+      values.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+
+  values.push(current);
+
+  return values;
+}
+
+/** Joins filter values with commas, escaping the commas and backslashes inside them. */
+export function joinFilterValues(values: string[]): string {
+  return values
+    .map(value => value.replace(/\\/g, '\\\\').replace(/,/g, '\\,'))
+    .join(',');
+}
+
 export function parseFilterValue(param: any) {
   if (typeof param === 'string') {
     const operatorValues = Object.values(OPERATORS).join('|');
@@ -38,7 +72,7 @@ export function parseFilterValue(param: any) {
     const resolvedValue = value ?? param;
 
     if (resolvedOperator === OPERATORS.equals || resolvedOperator === OPERATORS.notEquals) {
-      return { operator: resolvedOperator, value: resolvedValue.split(',') };
+      return { operator: resolvedOperator, value: splitFilterValues(resolvedValue) };
     }
 
     return { operator: resolvedOperator, value: resolvedValue };
@@ -113,7 +147,7 @@ export function filtersArrayToObject(filters: Filter[] | null | undefined) {
     const key = count === 0 ? name : `${name}${count}`;
     nameCounts[name] = count + 1;
 
-    obj[key] = `${operator}.${Array.isArray(value) ? value.join(',') : value}`;
+    obj[key] = `${operator}.${Array.isArray(value) ? joinFilterValues(value) : value}`;
 
     return obj;
   }, {});

@@ -15,6 +15,7 @@ import {
   isSearchOperator,
   serializeSessionPropertyFilters,
   serializeUniversalEventPropertyFilters,
+  splitFilterValues,
 } from '@/lib/params';
 
 export function FilterBar({ websiteId }: { websiteId?: string }) {
@@ -120,8 +121,7 @@ export function FilterBar({ websiteId }: { websiteId?: string }) {
           const { name, type, label, operator, value } = filter;
           const paramValue = isSearchOperator(operator)
             ? value
-            : String(value)
-                .split(',')
+            : splitFilterValues(String(value))
                 .map(v => formatValue(v, type || name))
                 .join(', ');
 
