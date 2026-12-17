@@ -16,6 +16,13 @@ describe('DOMAIN_REGEX', () => {
     },
   );
 
+  it.each(['192.168.1.5', '192.168.1.20', '10.0.0.5', '10.0.0.15', '127.0.0.1', '255.255.255.255'])(
+    'accepts IPv4 address %s',
+    hostname => {
+      expect(DOMAIN_REGEX.test(hostname)).toBe(true);
+    },
+  );
+
   it.each([
     '',
     'Intranet',
